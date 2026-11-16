@@ -8,7 +8,7 @@
 <body>
 <?php
     $nilai = 40;
-    if ($nilai > 75){
+    if ($nilai >= 75){
         echo" Nilai anda:" $nilai." Selamat anda lulus";
     }
     else {
