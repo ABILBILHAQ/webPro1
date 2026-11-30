@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 
 <head>
@@ -93,7 +93,7 @@
                                             </div>
                                             <div class="form-text mb-3">We'll never share your email with anyone else.
                                             </div>
-                                            <button type="button" class="btn btn-primary w-100"
+                                            <button type="button" class="btn btn-primary w-100" id="btnLogin"
                                                 onclick="submitLogin()">Login</button>
                                         </div>
 
@@ -123,7 +123,7 @@
                                                 <label class="form-check-label" for="regSetuju">Saya setuju dengan
                                                     syarat & ketentuan</label>
                                             </div>
-                                            <button type="button" class="btn btn-primary w-100"
+                                            <button type="button" class="btn btn-primary w-100" id="btnRegister"
                                                 onclick="submitRegister()">Daftar</button>
                                         </div>
 
@@ -248,65 +248,78 @@
     </div>
 
     <script>
-        function tampilHasil(rows) {
+        const BASE_URL = 'database/';
+
+        function tampilHasil(rows, statusOk) {
             const tbody = document.getElementById('hasil-body');
             tbody.innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
-
+            const header = document.getElementById('hasilModalLabel');
+            const headerDiv = header.closest('.modal-header');
+            headerDiv.className = 'modal-header';
+            if (statusOk) { headerDiv.classList.add('text-bg-success'); header.textContent = 'Berhasil'; }
+            else { headerDiv.classList.add('text-bg-danger'); header.textContent = 'Gagal'; }
             const formModal = bootstrap.Modal.getInstance(document.getElementById('exampleModal'));
             const hasilModal = new bootstrap.Modal(document.getElementById('hasilModal'));
             if (formModal) formModal.hide();
-
             document.getElementById('exampleModal').addEventListener('hidden.bs.modal', function onHide() {
-                hasilModal.show();
-                this.removeEventListener('hidden.bs.modal', onHide);
+                hasilModal.show(); this.removeEventListener('hidden.bs.modal', onHide);
             });
         }
 
-        function submitLogin() {
-            const email = document.getElementById('loginEmail').value;
-            const password = document.getElementById('loginPassword').value;
+        async function submitLogin() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
             const ingat = document.getElementById('loginCheck').checked;
-
-            if (!email || !password) {
-                alert('⚠️ Email dan Password wajib diisi!');
-                return;
-            }
-
-            tampilHasil([
-                ['Mode', 'Login'],
-                ['Email', email],
-                ['Password', '••••••••'],
-                ['Ingat saya', ingat ? '✔ Ya' : '✘ Tidak'],
-            ]);
+            const btn = document.getElementById('btnLogin');
+            if (!email || !password) { alert('Harap isi Email dan Password!'); return; }
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading...';
+            const fd = new FormData();
+            fd.append('email', email); fd.append('password', password);
+            try {
+                const res = await fetch(BASE_URL + 'login.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                tampilHasil([
+                    ['Status', data.status === 'success' ? 'Login Berhasil' : 'Login Gagal'],
+                    ['Pesan', data.message],
+                    ['Email', email],
+                    ['Password', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'],
+                    ['Ingat saya', ingat ? 'Ya' : 'Tidak'],
+                    ['Disimpan ke DB', data.status === 'success' ? 'login_logs (success)' : 'login_logs (failed)'],
+                ], data.status === 'success');
+            } catch (err) { alert('Gagal ke server. Pastikan Laragon aktif.\n' + err.message); }
+            finally { btn.disabled = false; btn.innerHTML = 'Login'; }
         }
 
-        function submitRegister() {
-            const nama = document.getElementById('regNama').value;
-            const email = document.getElementById('regEmail').value;
-            const password = document.getElementById('regPassword').value;
-            const konfirmasi = document.getElementById('regKonfirmasi').value;
+        async function submitRegister() {
+            const nama = document.getElementById('regNama').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value.trim();
+            const konfirmasi = document.getElementById('regKonfirmasi').value.trim();
             const setuju = document.getElementById('regSetuju').checked;
-
-            if (!nama || !email || !password || !konfirmasi) {
-                alert('⚠️ Semua field wajib diisi!');
-                return;
-            }
-            if (password !== konfirmasi) {
-                alert('⚠️ Password dan Konfirmasi Password tidak cocok!');
-                return;
-            }
-            if (!setuju) {
-                alert('⚠️ Harap centang syarat & ketentuan terlebih dahulu!');
-                return;
-            }
-
-            tampilHasil([
-                ['Mode', 'Registrasi'],
-                ['Nama Lengkap', nama],
-                ['Email', email],
-                ['Password', '••••••••'],
-                ['Syarat & Ketentuan', '✔ Disetujui'],
-            ]);
+            const btn = document.getElementById('btnRegister');
+            if (!nama || !email || !password || !konfirmasi) { alert('Semua field wajib diisi!'); return; }
+            if (password !== konfirmasi) { alert('Password dan Konfirmasi tidak cocok!'); return; }
+            if (!setuju) { alert('Harap centang syarat & ketentuan!'); return; }
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading...';
+            const fd = new FormData();
+            fd.append('nama', nama); fd.append('email', email);
+            fd.append('password', password); fd.append('konfirmasi', konfirmasi);
+            fd.append('setuju', setuju ? '1' : '0');
+            try {
+                const res = await fetch(BASE_URL + 'register.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                tampilHasil([
+                    ['Status', data.status === 'success' ? 'Registrasi Berhasil' : 'Registrasi Gagal'],
+                    ['Pesan', data.message],
+                    ['Nama', nama],
+                    ['Email', email],
+                    ['Password', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'],
+                    ['Disimpan ke DB', data.status === 'success' ? 'Tabel users' : 'Tidak disimpan'],
+                ], data.status === 'success');
+            } catch (err) { alert('Gagal ke server. Pastikan Laragon aktif.\n' + err.message); }
+            finally { btn.disabled = false; btn.innerHTML = 'Daftar'; }
         }
     </script>
 
